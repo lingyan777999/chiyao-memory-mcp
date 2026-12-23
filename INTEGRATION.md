@@ -41,4 +41,4 @@
 
 ## 传输适配
 
-当前服务器使用 MCP stdio transport，适用于能启动子进程的桌面宿主。纯网页或 Android WebView 无法直接启动它。要接入手机应用，需在应用宿主中实现 MCP client/bridge，或将此服务随应用部署为本机受限服务并提供 MCP HTTP transport。若改用 HTTP，必须仅监听回环地址、启用来源与权限检查，并保持人物隔离。未经明确的本地连接授权，不能开放到公网。
+当前服务器支持 stdio 与 MCP Streamable HTTP transport。吃药机截图有远程 MCP URL 与 Authorization 配置，可填专用 endpoint `https://mcp1ysjy.bygxsj.top/mcp`，前提是用户已完成真实公网 HTTPS 部署并配置匹配 token。HTTP 模式默认只监听 `127.0.0.1`，需经 TLS reverse proxy/tunnel 转发。服务工具目前以 `personId` 分隔人物，但不能凭 token 自动推导动态角色 ID。吃药机是否允许每工具固定参数、是否能配置三个环节均需用户按真实界面选择与验证。
