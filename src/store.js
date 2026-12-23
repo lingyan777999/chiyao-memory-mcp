@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { bygRecallRank } from './white-moon-memory.js';
 
 const tiers = new Set(['perm', 'core', 'long', 'short']);
 const roles = new Set(['char', 'user', 'system']);
@@ -23,7 +24,9 @@ const normalize = (raw, defaultTier) => {
   if (raw.parts && raw.parts.reduce((n, p) => n + p.text.length, 0) > 800) throw new Error('short 记忆超过 800 字');
   const start = stamp(raw.start), end = stamp(raw.end);
   if (start && end && Date.parse(end.replace(' ', 'T')) < Date.parse(start.replace(' ', 'T'))) throw new Error('end 不能早于 start');
-  return { id: typeof raw.id === 'string' && raw.id ? raw.id : randomUUID(), tier, ...(start ? { start } : {}), ...(end ? { end } : {}), ...(raw.parts ? { parts: raw.parts.map(p => ({ role: p.role, text: p.text })) } : { text: raw.text }), ...(tier === 'short' ? { summarized: raw.summarized === true } : {}), createdAt: raw.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const allowed = ['id', 'pinned', 'forgotten', 'importance', 'valence', 'arousal', 'ratings', 'tags', 'triggers', 'evidence', 'vector', 'eventTimestamp', 'sourceTimestamp', 'summary', 'coreText', 'fullText'];
+  const extras = Object.fromEntries(allowed.filter(key => raw[key] !== undefined).map(key => [key, raw[key]]));
+  return { ...extras, id: typeof raw.id === 'string' && raw.id ? raw.id : randomUUID(), tier, ...(start ? { start } : {}), ...(end ? { end } : {}), ...(raw.parts ? { parts: raw.parts.map(p => ({ role: p.role, text: p.text })) } : { text: raw.text }), ...(tier === 'short' ? { summarized: raw.summarized === true } : {}), createdAt: raw.createdAt || new Date().toISOString(), updatedAt: new Date().toISOString() };
 };
 const bodyOf = m => m.parts ? m.parts.map(p => `${p.role}:${p.text}`).join('\n') : m.text;
 export class MemoryStore {
@@ -44,9 +47,8 @@ export class MemoryStore {
   }
   async add(personId, raw) { const item = normalize(raw); return this.mutate(personId, items => { if (items.some(m => m.tier === item.tier && bodyOf(m) === bodyOf(item))) return { item: items.find(m => m.tier === item.tier && bodyOf(m) === bodyOf(item)), duplicate: true }; items.push(item); return { item, duplicate: false }; }); }
   async list(personId, tier) { if (tier && !tiers.has(tier)) throw new Error('tier 无效'); const items = await this.load(personId); return items.filter(m => !tier || m.tier === tier); }
-  async search(personId, query, limit = 20, budget = 30000) { const items = await this.load(personId); const terms = String(query || '').toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); const scored = items.map(m => { const text = bodyOf(m), lower = text.toLocaleLowerCase(); let score = m.tier === 'perm' ? 100 : m.tier === 'core' ? 30 : m.tier === 'long' ? 20 : 10; for (const term of terms) if (lower.includes(term)) score += 8; if (m.tier === 'short' && m.summarized) score -= 5; return { m, score, matched: terms.filter(t => lower.includes(t)) }; }).filter(x => x.m.tier === 'perm' || x.m.tier === 'core' || x.m.tier === 'long' || !x.m.summarized || x.matched.length > 0).sort((a,b) => b.score-a.score); let used=0; const result=[]; for (const x of scored.slice(0, Math.min(100, Math.max(1, limit)))) { const cost=bodyOf(x.m).length; if (used+cost>budget && result.length) continue; result.push({ ...x.m, relevance: x.score, matchedTerms: x.matched }); used+=cost; } return result; }
-  async update(personId, id, patch) { return this.mutate(personId, items => { const i=items.findIndex(m=>m.id===id); if(i<0) throw new Error('记忆不存在'); const next=normalize({ ...items[i], ...patch, id }, items[i].tier); items[i]=next; return next; }); }
+  async search(personId, query, limit = 20, budget = 30000) { const ranked = bygRecallRank(await this.load(personId), query, { limit: Math.min(100, Math.max(1, limit)) }); let used = 0; return ranked.filter(item => { const cost = String(item.text || item.summary || item.coreText || '').length + (item.parts || []).reduce((n, p) => n + p.text.length, 0); if (used + cost > budget && used) return false; used += cost; return true; }); }
+  async update(personId, id, patch) { return this.mutate(personId, items => { const i=items.findIndex(m=>m.id===id); if(i<0) throw new Error('记忆不存在'); const merged = { ...items[i], ...patch, id }; for (const key of ['fullText','summary','coreText','triggers','evidence','vector']) if (patch.text !== undefined || patch.parts !== undefined) delete merged[key]; const next=normalize(merged, items[i].tier); items[i]=next; return next; }); }
   async remove(personId, id) { return this.mutate(personId, items => { const i=items.findIndex(m=>m.id===id); if(i<0) return false; items.splice(i,1); return true; }); }
   async summarize(personId, ids, summaryText, start, end) { if (!Array.isArray(ids) || !ids.length) throw new Error('ids 不能为空'); const summary=normalize({tier:'long',text:summaryText,start,end}); return this.mutate(personId, items => { const selected=items.filter(m=>ids.includes(m.id)&&m.tier==='short'&&!m.summarized); if(selected.length!==ids.length) throw new Error('存在缺失、已总结或非 short 的来源记忆'); for(const m of selected) m.summarized=true; items.push(summary); return { summary, summarizedIds: ids }; }); }
 }
-

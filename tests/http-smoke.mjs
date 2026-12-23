@@ -31,14 +31,16 @@ try {
     return body;
   };
   const tools = await call(2, 'tools/list', {});
-  if (tools.result.tools.length !== 7) throw new Error(`Expected 7 tools, found ${tools.result.tools.length}`);
+  if (tools.result.tools.length !== 8) throw new Error(`Expected 8 tools, found ${tools.result.tools.length}`);
   const added = await call(3, 'tools/call', { name: 'add_memory', arguments: { personId: 'p1', item: { tier: 'perm', text: 'HTTP 连续请求测试' } } });
   if (added.result.isError) throw new Error('HTTP add_memory failed');
   const found = await call(4, 'tools/call', { name: 'search_memories', arguments: { personId: 'p1', query: 'HTTP 连续请求测试' } });
   if (!found.result.content[0].text.includes('HTTP 连续请求测试')) throw new Error('HTTP search did not find entry');
   const isolated = await call(5, 'tools/call', { name: 'search_memories', arguments: { personId: 'p2', query: 'HTTP 连续请求测试' } });
   if (isolated.result.content[0].text.includes('HTTP 连续请求测试')) throw new Error('HTTP person isolation failed');
-  console.log('PASS: Streamable HTTP initialize, tools/list, add, search and person isolation');
+  const started = await call(6, 'tools/call', { name: 'session_start', arguments: { personId: 'p1' } });
+  if (!started.result.content[0].text.includes('HTTP 连续请求测试')) throw new Error('HTTP session_start failed');
+  console.log('PASS: Streamable HTTP initialize, tools/list, add, search, session_start and person isolation');
 } finally {
   child.kill();
 }
