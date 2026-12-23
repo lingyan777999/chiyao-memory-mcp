@@ -36,3 +36,20 @@ test('serializes concurrent mutations without losing entries', async () => {
   await Promise.all(Array.from({ length: 20 }, (_, i) => store.add('a', { tier: 'long', text: `事件${i}` })));
   assert.equal((await store.list('a')).length, 20);
 });
+
+test('纠错后旧偏好和旧向量不能再召回，重读仍有效', async()=>{
+  const {item}=await store.add('a',{tier:'short',parts:[{role:'user',text:'喜欢拥抱'}],triggers:['拥抱'],vector:[1,0],coreText:'拥抱'});
+  assert.equal((await store.search('a','抱抱')).length,1);
+  await store.update('a',item.id,{text:'偏爱散步'});
+  const reloaded=new MemoryStore(directory);
+  assert.deepEqual(await reloaded.search('a','抱抱',5,500,[1,0]),[]);
+  assert.equal((await reloaded.start('a'))[0].text,'偏爱散步');
+});
+
+test('开场和检索跳过过期及超预算的首条记忆',async()=>{
+  await store.add('a',{tier:'long',text:'散步',start:'2010-01-01'});
+  await store.add('a',{tier:'short',parts:[{role:'user',text:'在海边散步'}]});
+  assert.deepEqual(await store.start('a',5,3),[]);
+  assert.deepEqual(await store.search('a','散步',5,3),[]);
+  assert.equal((await store.start('a')).length,1);
+});

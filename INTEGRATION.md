@@ -14,7 +14,9 @@
 
 - `import_memories({ personId, document, defaultTier? })`
 - `list_memories({ personId, tier? })`
-- `search_memories({ personId, query, limit?, budgetChars? })`
+- session_start({ personId, recentLimit?, budgetChars? })
+- write_memory({ personId, text }) 接收非空文字，300 字以内存 long，301 至 800 字存 short，超长报错。
+- `search_memories({ personId, query, limit?, budgetChars?, queryVector? })`
 - `add_memory({ personId, item })`
 - `update_memory({ personId, id, patch })`
 - `delete_memory({ personId, id })`
