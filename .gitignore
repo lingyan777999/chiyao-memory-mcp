@@ -3,3 +3,7 @@ data/
 test-data/
 *.tmp
 node-compile-cache/
+
+private/
+runtime/
+*.zip
