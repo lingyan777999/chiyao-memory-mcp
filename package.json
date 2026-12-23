@@ -1,0 +1,9 @@
+{
+  "name": "chiyao-memory-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local MCP memory service for the new small-phone app",
+  "scripts": {"start": "node src/server.js", "test": "node --test"},
+  "dependencies": {"@modelcontextprotocol/sdk": "^1.17.0", "zod": "^3.25.76"}
+}
