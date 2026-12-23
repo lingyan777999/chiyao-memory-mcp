@@ -1,5 +1,15 @@
 # 银时金忆 MCP
 
+[下载安卓测试版 1.0.0 APK](https://raw.githubusercontent.com/lingyan777999/chiyao-memory-mcp/main/android/YSJY.apk) · Android 9 及以上，建议更新系统 WebView。
+
+1. 安装并打开银时金忆，点启动服务。保持后台运行。
+2. 在同一部手机上的吃药机角色设置中打开外部记忆库，复制地址和 Authorization，点测试连通。如果客户端会添加 Bearer，选择仅复制密钥。
+3. 开场选 session_start，检索选 search_memories，写入选 write_memory。三个 personId 统一填 role01，其他角色换编号。
+
+仅提供以上三个工具。每条最多 800 字，每个角色的 JSON 文件上限为 2 MB（含元数据）。服务不调用模型生成摘要。记忆存放在安卓应用私有目录，卸载或清除数据会丢失。密钥可访问全部角色，请勿分享。吃药机是否允许同机 HTTP 连接仍需真机验证。
+
+## 其他版本
+
 [下载 Windows x64 免安装版（约 40 MB）](https://raw.githubusercontent.com/lingyan777999/chiyao-memory-mcp/windows-download/YSJY-Windows-x64.zip)
 
 全部解压后双击「启动银时金忆.cmd」，保持窗口打开。在同一台电脑上的吃药机外部记忆库中填入窗口显示的地址和 Authorization，测试连通。若客户端自动加 Bearer，只填密钥。吃药机真机兼容性待验证，其他手机和云端无法通过本机地址连接。
