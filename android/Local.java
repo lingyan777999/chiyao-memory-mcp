@@ -29,7 +29,22 @@ public class Local extends NanoHTTPD {
     if(field!=null){props.put(field,obj("type","string","description",field.equals("text")?"记忆正文":"当前话题"));required.put(field);}
     return obj("name",name,"description",desc,"inputSchema",obj("type","object","properties",props,"required",required));
   }
+  interface Events {void record(String who,String tool,String detail,boolean success);}
+  Events events;
+  long started=System.currentTimeMillis();
+  volatile long contact;
   synchronized String call(JSONObject p) throws Exception {
+    String tool=p.getString("name"),who=p.getJSONObject("arguments").getString("personId");
+    if(!valid(who))throw new IOException();
+    String result;
+    try{ result=process(p); }
+    catch(Exception e){if(events!=null)events.record(who,tool,"失败",false);throw e;}
+    String detail=tool.equals("write_memory")?result:"返回 "+new JSONArray(result).length()+" 条";
+    if(events!=null)events.record(who,tool,detail,true);
+    last=who+" · "+detail;return result;
+  }
+  static boolean valid(String who){return who.matches("[\\p{L}\\p{N}_.-]{1,64}");}
+  String process(JSONObject p) throws Exception {
     String name=p.getString("name");JSONObject args=p.getJSONObject("arguments");
     String who=args.getString("personId");
     if(!who.matches("[\\p{L}\\p{N}_.-]{1,64}"))throw new IOException();
@@ -40,17 +55,34 @@ public class Local extends NanoHTTPD {
       if(text.isEmpty()||text.length()>800)throw new IOException();
       for(int i=0;i<a.length();i++)if(text.equals(a.getJSONObject(i).getString("text")))return "已保存，重复内容已跳过";
       a.put(obj("id",UUID.randomUUID().toString(),"createdAt",System.currentTimeMillis(),"tier",text.length()<=300?"long":"short","text",text));
-      byte[] data=a.toString().getBytes(StandardCharsets.UTF_8);
-      if(data.length>2000000)throw new IOException();
-      Path tmp=path.resolveSibling(path.getFileName()+".tmp");
-      Files.write(tmp,data,StandardOpenOption.CREATE,StandardOpenOption.TRUNCATE_EXISTING,StandardOpenOption.WRITE,StandardOpenOption.SYNC);
-      Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+      save(path,a);
       last="写入成功 · 本角色共 "+a.length()+" 条";return "已保存";
     }
     boolean opening=name.equals("session_start");
     if(!opening&&!name.equals("search_memories"))throw new IOException();
-    String answer=rank.run(a,opening?"":args.getString("query"),opening);
+    String answer=rank.run(expand(a),opening?"":args.getString("query"),opening);
     last=(opening?"开场读取":"话题检索")+"成功";return answer;
+  }
+  static void save(Path path,JSONArray a)throws Exception{
+      byte[] data=a.toString().getBytes(StandardCharsets.UTF_8);
+      if(data.length>6000000)throw new IOException();
+      Path tmp=path.resolveSibling(path.getFileName()+".tmp");
+      Files.write(tmp,data,StandardOpenOption.CREATE,StandardOpenOption.TRUNCATE_EXISTING,StandardOpenOption.WRITE,StandardOpenOption.SYNC);
+      Files.move(tmp,path,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+  }
+  static JSONArray expand(JSONArray rows)throws Exception{
+    JSONArray result=new JSONArray();
+    for(int i=0;i<rows.length();i++){
+      JSONObject row=rows.getJSONObject(i),analysis=row.optJSONObject("analysis");
+      JSONArray events=analysis==null?null:analysis.optJSONArray("events");
+      if(events==null||events.length()==0){result.put(row);continue;}
+      for(int j=0;j<events.length();j++){
+        JSONObject ev=events.getJSONObject(j);
+        ev.put("id",row.getString("id")+"-"+j).put("tier",row.getString("tier")).put("createdAt",row.getLong("createdAt"));
+        result.put(ev);
+      }
+    }
+    return result;
   }
   Response reply(Response.Status status,String value){
     Response r=newFixedLengthResponse(status,"application/json; charset=utf-8",value);
@@ -67,14 +99,14 @@ public class Local extends NanoHTTPD {
       if(s.getMethod()!=Method.POST)return reply(METHOD_NOT_ALLOWED,"");
       int n=Integer.parseInt(s.getHeaders().get("content-length"));if(n<1||n>131072)return reply(BAD_REQUEST,"");
       byte[] b=new byte[n];new DataInputStream(s.getInputStream()).readFully(b);
-      JSONObject q=new JSONObject(new String(b,"UTF-8"));String method=q.getString("method");
+      JSONObject q=new JSONObject(new String(b,"UTF-8"));String method=q.getString("method");contact=System.currentTimeMillis();
       if(!q.has("id"))return reply(ACCEPTED,"");
       JSONObject res=obj("jsonrpc","2.0","id",q.get("id"));Object result;
       switch(method){
         case "initialize":
           String v=q.getJSONObject("params").optString("protocolVersion");
           if(!Arrays.asList("2024-11-05","2025-03-26","2025-06-18","2025-11-25").contains(v))v="2025-06-18";
-          result=obj("protocolVersion",v,"serverInfo",obj("name","ysjy","version","1.0.0"),"capabilities",obj("tools",obj()));last="已连接";break;
+          result=obj("protocolVersion",v,"serverInfo",obj("name","ysjy","version","1.1.0"),"capabilities",obj("tools",obj()));last="握手成功 · 等待角色调用";break;
         case "ping":result=obj();break;
         case "tools/list":result=obj("tools",new JSONArray().put(tool("session_start","开场读取",null)).put(tool("search_memories","检索记忆","query")).put(tool("write_memory","写入记忆，最多800字","text")));last="已读取工具列表";break;
         case "tools/call":

@@ -133,7 +133,7 @@ export function bygRecallRank(items, query, {now=Date.now(),limit=5,budget=30000
   }
   const rows=rank(docs,query,d=>d.body).map(({item:d,score,matched})=>{
     const {m,pinned,s,body}=d;
-    const cues=triggerMatchDetails({triggers:m.triggers,evidence:[{quote:body}]},query);
+    const cues=triggerMatchDetails({triggers:m.triggers,evidence:m.eventSchema && m.evidence?.length ? m.evidence : [{quote:body}]},query);
     const vector=s.clarity>=0.4 ? similarity(queryVector,m.vector) : null;
     const relevance=Math.max(vector===null ? score : .55*score+.45*vector,cues.length ? .5 : 0);
     const total=relevance*3+(pinned ? .3 : Math.min(1,s.score)*.2);

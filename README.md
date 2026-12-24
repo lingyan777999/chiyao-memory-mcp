@@ -1,12 +1,14 @@
 # 银时金忆 MCP
 
-[下载安卓测试版 1.0.0 APK](https://raw.githubusercontent.com/lingyan777999/chiyao-memory-mcp/main/android/YSJY.apk) · Android 9 及以上，建议更新系统 WebView。
+[下载安卓测试版 1.1.0 APK](https://raw.githubusercontent.com/lingyan777999/chiyao-memory-mcp/main/android/YSJY.apk) · Android 9 及以上，建议更新系统 WebView。
 
 1. 安装并打开银时金忆，点启动服务。保持后台运行。
 2. 在同一部手机上的吃药机角色设置中打开外部记忆库，复制地址和 Authorization，点测试连通。如果客户端会添加 Bearer，选择仅复制密钥。
 3. 开场选 session_start，检索选 search_memories，写入选 write_memory。三个 personId 统一填 role01，其他角色换编号。
 
-仅提供以上三个工具。每条最多 800 字，每个角色的 JSON 文件上限为 2 MB（含元数据）。服务不调用模型生成摘要。记忆存放在安卓应用私有目录，卸载或清除数据会丢失。密钥可访问全部角色，请勿分享。吃药机是否允许同机 HTTP 连接仍需真机验证。
+直接覆盖安装，保留原来的 personId。角色运行详情按成功调用的本地日期去重，握手和工具列表不计入。升级前的调用历史不可回溯。每次最多写入 800 字，每角色文件上限 6 MB，包含提炼结果。卸载或清除数据会丢失本机记忆和密钥。
+
+角色详情中可以修改显示名、按写入日期浏览、查阅调用记录和启用 AI。AI 默认关闭，开启后将该角色新增写入和时间发送至你配置的 HTTPS Chat Completions 接口，可能产生费用。模型密钥保存在本机应用私有设置中。旧条目可单独手动发送。日记是单条写入的纪事片段，网络仅展示从写入中引用的网络互动。无法读取吃药机未发来的原始聊天、论坛或人设。尚未完成真机联调。
 
 ## 其他版本
 
